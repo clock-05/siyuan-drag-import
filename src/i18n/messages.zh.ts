@@ -141,6 +141,9 @@ export const zh = {
       "去掉正文开头的 YAML 块（思源不解析它，留着会变成两条分隔线）；关掉则原样保留",
     removeH1: "移除重复的首行 H1",
     wikilinks: "转换 Obsidian 双链",
+    latexMath: "识别数学公式",
+    latexMathDesc:
+      "把 \\(…\\)、\\[…\\]、\\begin{align} 这类 LaTeX 写法转成思源公式；关掉则原样保留文字",
     removeH1Desc: "首行标题与文档名相同时删掉它，避免树上一个标题、正文又一个",
     wikilinksDesc:
       "把 [[笔记]] 换成思源块引用；只对本批一起导入、能唯一对上名字的笔记生效，其余保留原样",

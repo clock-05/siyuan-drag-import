@@ -130,6 +130,9 @@ export const en: typeof zh = {
     removeH1: "Remove duplicate first H1",
     removeH1Desc: "Drop the first heading when it matches the document name, so the title isn't shown twice.",
     wikilinks: "Convert Obsidian wiki links",
+    latexMath: "Recognize math formulas",
+    latexMathDesc:
+      "Turn LaTeX such as \\(…\\), \\[…\\] and \\begin{align} into SiYuan formulas; off keeps the text as-is.",
     wikilinksDesc:
       "Turn [[note]] into SiYuan block references for notes imported in the same batch; anything else stays as text.",
     conflictDefault: "Default handling for duplicates",

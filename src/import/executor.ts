@@ -5,6 +5,7 @@ import type { MdSource } from "../source/analyze";
 import { appendDocMarkdown, createDocWithMd, getBlockKramdown, updateDocMarkdown } from "./api";
 import { emptyAssetStats, rewriteAssets } from "./assets";
 import type { AssetStats, AssetUploader } from "./assets";
+import { convertLatex } from "./latex";
 import { parseMarkdown } from "./markdown";
 import { applyWikilinks, linkKey, scanWikilinks } from "./wikilinks";
 import type { WikiLink } from "./wikilinks";
@@ -21,6 +22,8 @@ export interface SuccessItem {
   removedFrontmatter: boolean;
   removedH1: boolean;
   mode: WriteMode;
+  /** 转换掉的 LaTeX 公式个数（`\(…\)`、`\[…\]`、`\begin{align}` 等） */
+  math?: number;
   /** 覆盖 / 追加前的原文快照（kramdown）。撤销时写回它；新建的没有 */
   before?: string;
 }
@@ -53,6 +56,8 @@ export interface RunOptions {
   /** 默认 true；关掉就保留开头的 YAML 块 */
   stripFrontmatter?: boolean;
   removeDuplicateH1?: boolean;
+  /** 默认 true：把 LaTeX 定界符换成思源公式语法（关掉则原样保留，见设置里的「识别数学公式」） */
+  convertLatex?: boolean;
   /** 默认 true：把 `[[笔记]]` 转成思源块引用（只对本批内能唯一命中的目标生效） */
   convertWikilinks?: boolean;
   /** 测试注入用；默认走真实上传 */
@@ -131,6 +136,7 @@ export async function runPlan(
   const pendingLinks: Array<{ id: string; markdown: string; links: WikiLink[] }> = [];
   const uploadImages = options.uploadImages !== false;
   const convertWikilinks = options.convertWikilinks !== false;
+  const convertMath = options.convertLatex !== false;
   const maxBytes = options.maxBytes ?? MAX_BYTES;
   const now = options.now ?? (() => new Date());
 
@@ -167,6 +173,11 @@ export async function runPlan(
       });
 
       let markdown = parsed.markdown;
+      // 建文档走的是 createDocWithMd，内核那条路不认 LaTeX 定界符，
+      // 还会把公式里的 ^ 当成上标语法吃掉。必须先把公式改成 $…$ / $$。
+      // 用户关掉「识别数学公式」时整段跳过：他想看反斜杠原文就给他原文。
+      const latex = convertMath ? convertLatex(markdown) : { text: markdown, count: 0 };
+      markdown = latex.text;
       if (uploadImages && item.source.assets) {
         markdown = await rewriteAssets(markdown, item.source.assets, assetCache, assets, options.upload);
       }
@@ -206,7 +217,7 @@ export async function runPlan(
         await appendDocMarkdown(item.overwriteId, formatAppendHeader(item.source.name, now()) + markdown);
         id = item.overwriteId;
       } else {
-        id = await createDocWithMd(notebook, item.hpath, markdown);
+        id = await createDocWithMd(notebook, item.hpath, markdown, { withMath: latex.count > 0 });
       }
 
       if (wikilinks.length > 0) {
@@ -223,6 +234,7 @@ export async function runPlan(
         removedFrontmatter: parsed.removedFrontmatter,
         removedH1: parsed.removedH1,
         mode: item.mode,
+        math: latex.count,
         before,
       });
 
@@ -255,6 +267,7 @@ export async function runPlan(
           encoding: parsed.encoding,
           removedFrontmatter: parsed.removedFrontmatter,
           removedH1: parsed.removedH1,
+          math: latex.count,
           assets: { images: { ...assets.images }, files: { ...assets.files } },
         },
       );

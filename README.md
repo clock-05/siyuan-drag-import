@@ -31,18 +31,20 @@
 | Keep the top-level folder    | On      | The dropped folder becomes a document; sub-folders keep their nesting either way. Off puts the contents straight into the drop target |
 | Strip frontmatter           | On      | Removes the leading YAML block; off keeps it as-is |
 | Remove duplicate first H1    | On      | Drop the heading when it repeats the name    |
+| Recognize math formulas      | On      | Turn `\(…\)`, `\[…\]`, `\begin{align}` into SiYuan formulas; off keeps the text as-is |
 | Upload attachments          | On      | Off keeps the original paths (images break)  |
 | Convert Obsidian wiki links | On      | `[[note]]` → block reference within the batch |
 | Restore defaults            | —       | Resets and saves all of the above            |
 
 ## Markdown compatibility
 
-Four things get changed; everything else is handed to SiYuan untouched.
+Five things get changed; everything else is handed to SiYuan untouched.
 
 | Changed                                                    | What happens                                                      |
 | ---------------------------------------------------------- | ----------------------------------------------------------------- |
 | YAML frontmatter at the top                                | Removed — SiYuan doesn't parse it, so it would show up as two horizontal rules (can be turned off in settings) |
 | First `# Heading` equal to the document name                | Removed, so the title isn't shown twice (can be turned off in settings) |
+| LaTeX math delimiters                                       | `\(…\)`, `\[…\]`, `\begin{align}…\end{align}` become SiYuan's `$…$` / `$$` (can be turned off in settings). The kernel API used to create documents doesn't recognise those delimiters, and `^` inside them would be swallowed by the superscript syntax — the formulas would end up as a pile of `<sup>` tags |
 | Images / attachments pointing at local files                | Uploaded to `assets/` with the links rewritten; each file uploaded once per batch |
 | `[[note]]`, `[[note\|alias]]` within the same batch         | Turned into SiYuan block references                                |
 

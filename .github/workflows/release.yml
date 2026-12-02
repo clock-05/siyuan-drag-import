@@ -44,8 +44,16 @@ jobs:
           fail_on_unmatched_files: true
           # 集市详情页会展示这段：只写实测过的兼容基线，不承诺没跑过的版本
           body: |
-            **兼容 SiYuan 3.8.10**：3.8.10 把文档树换成了虚拟列表，本版已适配 ——
-            拖到笔记本、文档或空白处都能正确定位目标层级。
+            **导入时识别数学公式**：`.md` 里的 `\(…\)`、`\[…\]`、`\begin{align}…\end{align}`
+            会转成思源公式。之前这些写法会原样留在正文里，公式里的 `^` 还会被上标语法吃掉，
+            整篇公式碎成一堆上标 —— 这个版本修掉了。
+            设置面板新增「识别数学公式」开关，默认开启；关掉则原样保留文字。
 
-            **SiYuan 3.8.10 compatible.** The document tree became a virtual list in 3.8.10;
-            this release handles it.
+            **兼容 SiYuan 3.8.12**：本版在 3.8.12 上完整验证（离线测试 + 真机 e2e + 手动导入）。
+
+            **LaTeX formulas are recognised on import.** `\(…\)`, `\[…\]` and environments such as
+            `\begin{align}` are converted into SiYuan math instead of being left as plain text with
+            the carets eaten by the superscript syntax. A "Recognize math formulas" switch was added
+            to the settings panel (on by default).
+
+            **Compatible with SiYuan 3.8.12**, which is where this release was tested.

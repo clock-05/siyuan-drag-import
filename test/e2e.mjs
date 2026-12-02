@@ -743,6 +743,76 @@ try {
     check("双链开关关掉后保留原文", offText.includes("[[关闭B]]"), offText.slice(0, 120));
   }
 
+  /* ---------- 1.0.6：LaTeX 定界符进思源后必须变成真公式 ---------- */
+  {
+    const utf8 = (text) => new TextEncoder().encode(text);
+    const md = [
+      "# 公式来源",
+      "",
+      "行内 \\(x^2+y^2=1\\) 与 \\(0.99<p/G<1.01\\) 成立。",
+      "",
+      "\\[",
+      "\\int_0^1 f = 1",
+      "\\]",
+      "",
+      "\\begin{align}",
+      "a&=1\\\\",
+      "b&=2",
+      "\\end{align}",
+      "",
+      "```",
+      "\\(代码里的不算\\)",
+      "```",
+    ].join("\n");
+    const run = await runPlan(
+      [
+        {
+          source: { name: "公式来源.md", path: "", size: md.length * 3, dirs: [], bytes: utf8(md) },
+          name: "公式来源",
+          hpath: "/公式来源",
+          size: md.length * 3,
+          mode: "create",
+        },
+      ],
+      nbId,
+      null,
+    );
+    check("公式：文档建好", run.ok.length === 1, JSON.stringify(run.failed));
+    check("公式：统计到 4 个", run.ok[0]?.math === 4, String(run.ok[0]?.math));
+    const dom = String((await api("/api/block/getBlockDOM", { id: run.ok[0]?.id }))?.data?.dom ?? "");
+    const inline = (dom.match(/data-type="inline-math"/g) ?? []).length;
+    const block = (dom.match(/data-type="NodeMathBlock"/g) ?? []).length;
+    check("公式：2 个行内（含带 < 的那条）", inline === 2, String(inline));
+    check("公式：2 个块级", block === 2, String(block));
+    check("公式：没有上标碎片", !dom.includes("<sup"), dom.slice(0, 300));
+    // 没转的话，原文会原封不动躺在正文里；块级式子会出现在公式节点的 data-content 里，不能按全文搜
+    check("公式：行内定界符没有被当文字留下", !dom.includes("\\(x^2+y^2=1\\)"), dom.slice(0, 300));
+    check("公式：代码块里的原样保留", dom.includes("\\(代码里的不算\\)"), dom.slice(0, 300));
+
+    // 设置里可以关掉「识别数学公式」：那就一个都不该转
+    const rawRun = await runPlan(
+      [
+        {
+          source: { name: "公式原文.md", path: "", size: md.length * 3, dirs: [], bytes: utf8(md) },
+          name: "公式原文",
+          hpath: "/公式原文",
+          size: md.length * 3,
+          mode: "create",
+        },
+      ],
+      nbId,
+      null,
+      undefined,
+      undefined,
+      { convertLatex: false },
+    );
+    check("关掉公式识别：文档照样建好", rawRun.ok.length === 1, JSON.stringify(rawRun.failed));
+    check("关掉公式识别：计数为 0", rawRun.ok[0]?.math === 0, String(rawRun.ok[0]?.math));
+    const rawDom = String((await api("/api/block/getBlockDOM", { id: rawRun.ok[0]?.id }))?.data?.dom ?? "");
+    check("关掉公式识别：没有行内公式节点", !rawDom.includes('data-type="inline-math"'), rawDom.slice(0, 300));
+    check("关掉公式识别：没有公式块", !rawDom.includes('data-type="NodeMathBlock"'), rawDom.slice(0, 300));
+  }
+
 } finally {
   if (nbId) {
     const removed = await api("/api/notebook/removeNotebook", { notebook: nbId });

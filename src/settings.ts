@@ -14,6 +14,12 @@ export interface Settings {
   /** 剥掉开头那段 YAML（默认剥；关掉则原样保留） */
   stripFrontmatter: boolean;
   removeDuplicateH1: boolean;
+  /**
+   * 把 LaTeX 定界符（`\(…\)`、`\[…\]`、`\begin{align}` 等）换成思源公式语法。
+   * 默认 true：建文档的内核接口不认这些定界符，不换的话公式会变成原文 + 上标碎片。
+   * 关掉则原样保留 —— 给「笔记里本来就在讲 LaTeX 写法、想看到反斜杠原文」的人。
+   */
+  convertLatex: boolean;
   /** 把 `[[笔记]]` 换成思源块引用（只对本批内能唯一命中的目标生效） */
   convertWikilinks: boolean;
   maxFileMB: number;
@@ -29,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keepTopFolder: true,
   stripFrontmatter: true,
   removeDuplicateH1: true,
+  convertLatex: true,
   convertWikilinks: true,
   maxFileMB: 20,
   undoWindowSeconds: 30,
@@ -99,6 +106,7 @@ export function normalizeSettings(raw: unknown): Settings {
   merged.keepTopFolder = merged.keepTopFolder !== false;
   merged.stripFrontmatter = merged.stripFrontmatter !== false;
   merged.removeDuplicateH1 = merged.removeDuplicateH1 !== false;
+  merged.convertLatex = merged.convertLatex !== false;
   merged.convertWikilinks = merged.convertWikilinks !== false;
   return merged;
 }
@@ -239,6 +247,19 @@ export function createSettingPanel(settings: Settings, onChange: () => void): Se
         () => settings.removeDuplicateH1,
         (value) => {
           settings.removeDuplicateH1 = value;
+        },
+        track,
+      ),
+  });
+
+  panel.addItem({
+    title: text.latexMath,
+    description: text.latexMathDesc,
+    createActionElement: () =>
+      checkbox(
+        () => settings.convertLatex,
+        (value) => {
+          settings.convertLatex = value;
         },
         track,
       ),

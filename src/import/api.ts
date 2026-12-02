@@ -111,9 +111,24 @@ export async function getIDsByHPath(notebook: string, path: string): Promise<str
   return Array.isArray(data) ? data : [];
 }
 
-/** 传完整 hpath 即可，父文档由内核补建/复用（M0 已验） */
-export async function createDocWithMd(notebook: string, path: string, markdown: string): Promise<string> {
-  const data = await post<string>("/api/filetree/createDocWithMd", { notebook, path, markdown }, 30000);
+/**
+ * 传完整 hpath 即可，父文档由内核补建/复用（M0 已验）。
+ *
+ * `withMath`：内核收到后强制 `SetInlineMath(true)`，不再看用户「Markdown 语法 → 行内公式」
+ * 那一项设置。只在本篇刚刚把 LaTeX 定界符换成 `$…$` 时才传 —— 用户把行内公式关掉的话，
+ * 我们转出来的 `$…$` 会被当成普通文字，公式白转；而没转过的文档保持原样，不替用户改口味。
+ */
+export async function createDocWithMd(
+  notebook: string,
+  path: string,
+  markdown: string,
+  options: { withMath?: boolean } = {},
+): Promise<string> {
+  const body: Record<string, unknown> = { notebook, path, markdown };
+  if (options.withMath) {
+    body.withMath = true;
+  }
+  const data = await post<string>("/api/filetree/createDocWithMd", body, 30000);
   if (typeof data !== "string" || !data) {
     throw new ApiError(m().error.noDocId, "/api/filetree/createDocWithMd", -1);
   }

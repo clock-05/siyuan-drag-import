@@ -346,6 +346,7 @@ module.exports = class DragImport extends Plugin {
           stripFrontmatter: this.settings.stripFrontmatter,
           removeDuplicateH1: this.settings.removeDuplicateH1,
           convertWikilinks: this.settings.convertWikilinks,
+          convertLatex: this.settings.convertLatex,
           maxBytes: this.settings.maxFileMB * 1024 * 1024,
         },
       );
@@ -538,6 +539,7 @@ module.exports = class DragImport extends Plugin {
         stripFrontmatter: this.settings.stripFrontmatter,
         removeDuplicateH1: this.settings.removeDuplicateH1,
         convertWikilinks: this.settings.convertWikilinks,
+        convertLatex: this.settings.convertLatex,
         maxBytes: this.settings.maxFileMB * 1024 * 1024,
       },
     );

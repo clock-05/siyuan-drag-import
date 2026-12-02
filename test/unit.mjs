@@ -18,6 +18,7 @@ await esbuild.build({
     "src/import/naming.ts",
     "src/import/api.ts",
     "src/import/markdown.ts",
+    "src/import/latex.ts",
     "src/labels.ts",
     "src/settings.ts",
     "src/util/mapLimit.ts",
@@ -44,6 +45,7 @@ global.getComputedStyle = dom.window.getComputedStyle.bind(dom.window);
 
 const naming = await import(`../${BUILD}/import/naming.mjs?t=${Date.now()}`);
 const markdown = await import(`../${BUILD}/import/markdown.mjs?t=${Date.now()}`);
+const latex = await import(`../${BUILD}/import/latex.mjs?t=${Date.now()}`);
 const api = await import(`../${BUILD}/import/api.mjs?t=${Date.now()}`);
 const labels = await import(`../${BUILD}/labels.mjs?t=${Date.now()}`);
 const settings = await import(`../${BUILD}/settings.mjs?t=${Date.now()}`);
@@ -131,6 +133,48 @@ check("不相似的 H1 保留", keepH1.markdown, "# 完全不同的标题\n\n正
 const midRule = markdown.parseMarkdown(enc.encode("第一段\n\n---\n\n第二段").buffer, "笔记");
 check("正文中间的分隔线不动", midRule.markdown, "第一段\n\n---\n\n第二段");
 
+/* ---------- LaTeX → 思源公式 ----------
+ * 这几条是「197维版本」那次事故留下的：createDocWithMd 不认定界符，
+ * 而公式里的 ^ 会被上标语法吃掉，所以导入前必须自己换。
+ */
+const conv = (text) => latex.convertLatex(text);
+
+check("行内定界符", conv("已知 \\(x=1\\) 成立").text, "已知 $x=1$ 成立");
+check("行内公式计数", conv("\\(x=1\\) 与 \\(y=2\\)").count, 2);
+check(
+  "公式里的 ^ 原样保留（不被上标语法吃掉）",
+  conv("指数 \\(e^{-|z|^2}\\) 结束").text,
+  "指数 $e^{-|z|^2}$ 结束",
+);
+check(
+  "块级定界符变成独立块",
+  conv("\\[z=1\\]").text,
+  "\n\n$$\nz=1\n$$\n\n",
+);
+check(
+  "环境包成公式块",
+  conv("\\begin{align}\na&=1\\\\\nb&=2\n\\end{align}").text,
+  "\n\n$$\n\\begin{align}\na&=1\\\\\nb&=2\n\\end{align}\n$$\n\n",
+);
+check("环境算一个公式", conv("\\begin{equation}E=mc^2\\end{equation}").count, 1);
+check(
+  "句中 $$ 升级成块（不然思源只吃掉一个 $）",
+  conv("设 $$A(z)$$ 记").text,
+  "设 \n\n$$\nA(z)\n$$\n\n 记",
+);
+check("代码块里的定界符不动", conv("```\n\\(x\\)\n```").text, "```\n\\(x\\)\n```");
+check("行内代码里的定界符不动", conv("`\\(x\\)`").text, "`\\(x\\)`");
+check("落单的定界符原样留着", conv("\\( x+1 没有收尾").text, "\\( x+1 没有收尾");
+check("跨行的行内公式不转（思源不认）", conv("\\(a\nb\\)").text, "\\(a\nb\\)");
+check("跨空行的 \\[ 不转", conv("\\[a\n\nb\\]").text, "\\[a\n\nb\\]");
+check(
+  "表格行里的块级公式降级成行内",
+  conv("| 量 | 值 |\n| --- | --- |\n| \\(a^2\\) | \\[b^2\\] |").text,
+  "| 量 | 值 |\n| --- | --- |\n| $a^2$ | $b^2$ |",
+);
+check("没有公式时一个字都不改", conv("普通的一段文字\n\n第二段").text, "普通的一段文字\n\n第二段");
+check("没有公式时计数为 0", conv("普通的一段文字").count, 0);
+
 /* ---------- 附件后缀：卡片统一说「附件（.png、.pdf）」 ---------- */
 check("单个后缀", labels.summarizeExts({ ".pdf": 3 }), "（.pdf）");
 check("多个后缀按数量降序", labels.summarizeExts({ ".png": 1, ".pdf": 3 }), "（.pdf、.png）");
@@ -158,6 +202,8 @@ check("太大夹到 300 秒", norm({ undoWindowSeconds: 9999 }).undoWindowSecond
 check("坏值退回下限", norm({ undoWindowSeconds: "abc" }).undoWindowSeconds, 10);
 check("迁移后不残留旧键", "undoWindowMinutes" in norm({ undoWindowMinutes: 5 }), false);
 check("冲突默认值非法时回退", norm({ conflictDefault: "乱写" }).conflictDefault, "suffix");
+check("convertLatex 默认开", norm({}).convertLatex, true);
+check("convertLatex 关掉后保持关", norm({ convertLatex: false }).convertLatex, false);
 check("stripFrontmatter 默认开", norm({}).stripFrontmatter, true);
 check("stripFrontmatter 关掉后保持关", norm({ stripFrontmatter: false }).stripFrontmatter, false);
 check("keepTopFolder 默认开（文件夹本身成篇）", norm({}).keepTopFolder, true);
@@ -192,9 +238,9 @@ for (const node of nodes) {
 }
 document.body.append(box);
 
-check("设置项共 9 项", panel.items.length, 9);
+check("设置项共 10 项", panel.items.length, 10);
 check("输入框初始显示 50", nodes[2].value, "50");
-nodes[8].dispatchEvent(new dom.window.Event("click"));
+nodes[9].dispatchEvent(new dom.window.Event("click"));
 check("恢复默认：大小上限回到 20", live.maxFileMB, 20);
 check("恢复默认：撤销窗口回到 30 秒", live.undoWindowSeconds, 30);
 check("恢复默认：冲突策略回到加后缀", live.conflictDefault, "suffix");
@@ -204,7 +250,8 @@ check("恢复默认会保存一次", saves, 1);
 // 控件本身也要跟着变，不然用户看到的是旧值
 check("输入框同步成 20", nodes[2].value, "20");
 check("下拉框同步成 suffix", nodes[0].value, "suffix");
-check("开关同步成选中（上传附件）", nodes[6].checked, true);
+check("开关同步成选中（上传附件）", nodes[7].checked, true);
+check("数学公式默认开", nodes[6].checked, true);
 
 /* ---------- 3.8.10：索引未就绪（indexUnavailable）要重试 ---------- */
 {
